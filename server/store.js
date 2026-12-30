@@ -1,17 +1,16 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import {
+  DATA_DIR,
+  UPLOADS_DIR,
+  initDatabase,
+  loadRawState,
+  persistRawState,
+  flushDatabase,
+  closeDatabase,
+  getDbMode,
+} from './db.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-export const DATA_DIR = path.join(__dirname, 'data');
-export const UPLOADS_DIR = path.join(__dirname, 'uploads');
-const DB_PATH = path.join(DATA_DIR, 'db.json');
-
-fs.mkdirSync(DATA_DIR, { recursive: true });
-fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+export { DATA_DIR, UPLOADS_DIR, getDbMode, flushDatabase, closeDatabase };
 
 // ---------- Password Hashing (Node built-in scrypt) ----------
 
@@ -133,51 +132,53 @@ function defaultState() {
   };
 }
 
-let state = loadState();
+let state = defaultState();
 
-function loadState() {
-  try {
-    if (fs.existsSync(DB_PATH)) {
-      const raw = fs.readFileSync(DB_PATH, 'utf8');
-      const parsed = JSON.parse(raw);
-      const base = defaultState();
-      const hasUsers = Array.isArray(parsed.users) && parsed.users.length > 0;
-      const normalizedUsers = (hasUsers ? parsed.users : base.users).map((u) => {
-        if (u.role !== 'doctor') return u;
-        const seeded = base.users.find((s) => s.id === u.id || s.username === u.username);
-        const clinic = u.clinic || seeded?.clinic || 'MediPlus Rural Clinic';
-        const inferredVillage =
-          u.village ||
-          seeded?.village ||
-          (clinic.includes(',') ? `${clinic.split(',').pop().trim()} Village` : 'Rampur Village');
-        const bio =
-          u.bio ||
-          seeded?.bio ||
-          `${u.specialty || 'General Medicine'} doctor working at ${clinic}.`;
-        return { ...u, clinic, village: inferredVillage, bio };
-      });
-      return {
-        ...base,
-        ...parsed,
-        users: normalizedUsers,
-        sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
-        requests: Array.isArray(parsed.requests) ? parsed.requests : [],
-        messages: parsed.messages && typeof parsed.messages === 'object' ? parsed.messages : {},
-        prescriptions: Array.isArray(parsed.prescriptions) ? parsed.prescriptions : [],
-      };
-    }
-  } catch (err) {
-    console.error('Failed to load db.json, resetting to defaults:', err);
+function hydrateState(parsed) {
+  const base = defaultState();
+  if (!parsed || typeof parsed !== 'object') {
+    return base;
   }
-  const initial = defaultState();
-  saveState(initial);
-  return initial;
+  const hasUsers = Array.isArray(parsed.users) && parsed.users.length > 0;
+  const normalizedUsers = (hasUsers ? parsed.users : base.users).map((u) => {
+    if (u.role !== 'doctor') return u;
+    const seeded = base.users.find((s) => s.id === u.id || s.username === u.username);
+    const clinic = u.clinic || seeded?.clinic || 'MediPlus Rural Clinic';
+    const inferredVillage =
+      u.village ||
+      seeded?.village ||
+      (clinic.includes(',') ? `${clinic.split(',').pop().trim()} Village` : 'Rampur Village');
+    const bio =
+      u.bio ||
+      seeded?.bio ||
+      `${u.specialty || 'General Medicine'} doctor working at ${clinic}.`;
+    return { ...u, clinic, village: inferredVillage, bio };
+  });
+  return {
+    ...base,
+    ...parsed,
+    users: normalizedUsers,
+    sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
+    requests: Array.isArray(parsed.requests) ? parsed.requests : [],
+    messages: parsed.messages && typeof parsed.messages === 'object' ? parsed.messages : {},
+    prescriptions: Array.isArray(parsed.prescriptions) ? parsed.prescriptions : [],
+  };
+}
+
+export async function initStore() {
+  await initDatabase();
+  const raw = await loadRawState();
+  if (raw) {
+    state = hydrateState(raw);
+  } else {
+    state = defaultState();
+    await persistRawState(state);
+  }
+  return getDbMode();
 }
 
 function saveState(next = state) {
-  const tmpPath = `${DB_PATH}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(next, null, 2), 'utf8');
-  fs.renameSync(tmpPath, DB_PATH);
+  persistRawState(next);
 }
 
 function generateRxCode() {

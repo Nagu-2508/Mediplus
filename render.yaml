@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: mediplus-backend
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: PORT
+        value: "10000"
+      # Uses built-in local SQLite (mediplus.db) by default — zero external DB required.
+      # For permanent storage on Render across redeploys, mount a Persistent Disk at /var/data
+      # and set DATA_DIR=/var/data (or optionally set DATABASE_URL for PostgreSQL).
+      - key: DATA_DIR
+        value: /tmp/mediplus-data
+      - key: CORS_ORIGINS
+        sync: false # e.g. https://your-app.vercel.app (comma-separated if multiple)

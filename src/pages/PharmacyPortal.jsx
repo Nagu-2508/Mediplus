@@ -14,7 +14,7 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import Navbar from '../components/Navbar.jsx';
-import { api, formatDateTime } from '../lib/api.js';
+import { api, formatDateTime, resolveAssetUrl } from '../lib/api.js';
 import { getSocket } from '../lib/socket.js';
 
 export default function PharmacyPortal() {
@@ -175,7 +175,7 @@ export default function PharmacyPortal() {
                   </button>
                 </div>
                 <img
-                  src={prescription.imageUrl}
+                  src={resolveAssetUrl(prescription.imageUrl)}
                   alt={prescription.code}
                   onClick={() => setZoomOpen(true)}
                   className="max-h-[460px] w-full cursor-zoom-in bg-slate-100 object-contain"
@@ -183,7 +183,7 @@ export default function PharmacyPortal() {
                 <div className="flex items-center justify-between border-t border-slate-200 px-4 py-2.5 text-xs">
                   <span className="font-mono font-bold text-slate-900">{prescription.code}</span>
                   <a
-                    href={prescription.imageUrl}
+                    href={resolveAssetUrl(prescription.imageUrl)}
                     download={`MediPlus-${prescription.code}.jpg`}
                     className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline"
                   >
@@ -290,7 +290,7 @@ export default function PharmacyPortal() {
                     className="group overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-indigo-300 hover:shadow-md"
                   >
                     <img
-                      src={rx.imageUrl}
+                      src={resolveAssetUrl(rx.imageUrl)}
                       alt={rx.code}
                       className="h-32 w-full bg-slate-100 object-cover transition group-hover:scale-[1.03]"
                     />
@@ -333,7 +333,7 @@ export default function PharmacyPortal() {
             <X className="h-5 w-5" />
           </button>
           <img
-            src={prescription.imageUrl}
+            src={resolveAssetUrl(prescription.imageUrl)}
             alt={prescription.code}
             className="max-h-[90vh] max-w-[94vw] rounded-2xl bg-white p-2 object-contain shadow-2xl"
             onClick={(e) => e.stopPropagation()}

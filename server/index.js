@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -5,11 +6,19 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import QRCode from 'qrcode';
 import { Server } from 'socket.io';
 import {
-  UPLOADS_DIR,
+  savePrescriptionImage,
+  getPrescriptionImage,
+} from './db.js';
+import {
+  initStore,
+  getDbMode,
+  closeDatabase,
   loginUser,
   registerUser,
   getUserByToken,
@@ -36,36 +45,105 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const PORT = process.env.PORT || 4000;
+const PORT = Number(process.env.PORT) || 4000;
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+// ---------- CORS Allowlist (Vercel + Local Dev + custom domains) ----------
+const configuredOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+function isOriginAllowed(origin) {
+  // Allow curl, health checks, same-origin server requests
+  if (!origin) return true;
+  const clean = origin.replace(/\/+$/, '');
+  if (configuredOrigins.length > 0) {
+    if (configuredOrigins.includes('*')) return true;
+    if (configuredOrigins.includes(clean)) return true;
+    // Allow Vercel preview deployments if a .vercel.app origin is configured
+    if (
+      configuredOrigins.some((o) => o.endsWith('.vercel.app')) &&
+      clean.endsWith('.vercel.app')
+    ) {
+      return true;
+    }
+    return false;
+  }
+  // Safe dev / default behavior when CORS_ORIGINS isn't explicitly set
+  if (
+    clean.startsWith('http://localhost:') ||
+    clean.startsWith('http://127.0.0.1:') ||
+    clean.endsWith('.vercel.app')
+  ) {
+    return true;
+  }
+  return !IS_PROD;
+}
+
+const corsOptions = {
+  origin: (origin, cb) => {
+    if (isOriginAllowed(origin)) return cb(null, true);
+    return cb(new Error(`Origin ${origin} not allowed by CORS`));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Auth-Token'],
+};
 
 const app = express();
+app.set('trust proxy', 1); // Required behind Render / reverse proxies
+
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: '*',
+    origin: (origin, cb) => cb(null, isOriginAllowed(origin)),
+    credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT'],
   },
+  transports: ['websocket', 'polling'],
+  pingTimeout: 30000,
+  pingInterval: 20000,
 });
 
-app.use(cors());
-app.use(express.json({ limit: '10mb' }));
-app.use('/uploads', express.static(UPLOADS_DIR));
+// Security headers (cross-origin resource policy lets Vercel display Rx images from Render)
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: false,
+  })
+);
+app.use(cors(corsOptions));
+app.use(express.json({ limit: '12mb' }));
 
-// Multer config for IRL paper prescription photos
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || '.jpg').toLowerCase() || '.jpg';
-    const safeExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic'].includes(ext)
-      ? ext
-      : '.jpg';
-    cb(null, `rx-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${safeExt}`);
-  },
+// Gentle rate limiting for auth routes
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 80,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { ok: false, error: 'Too many attempts. Please wait a minute and try again.' },
 });
 
+// Persistent image serving (works from PostgreSQL BYTEA on Render OR disk locally)
+app.get('/uploads/:filename', async (req, res) => {
+  try {
+    const img = await getPrescriptionImage(req.params.filename);
+    if (!img) {
+      return res.status(404).json({ ok: false, error: 'Prescription image not found.' });
+    }
+    res.setHeader('Content-Type', img.mimeType || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(img.data);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Multer memory storage so files persist directly to PostgreSQL (no ephemeral disk loss)
 const upload = multer({
-  storage,
-  limits: { fileSize: 12 * 1024 * 1024 },
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (file.mimetype && file.mimetype.startsWith('image/')) {
       cb(null, true);
@@ -74,6 +152,21 @@ const upload = multer({
     }
   },
 });
+
+function extFromMimeOrName(mimeType, originalName) {
+  const nameExt = path.extname(originalName || '').toLowerCase();
+  if (['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic'].includes(nameExt)) {
+    return nameExt === '.jpeg' ? '.jpg' : nameExt;
+  }
+  const map = {
+    'image/jpeg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+    'image/gif': '.gif',
+    'image/heic': '.heic',
+  };
+  return map[mimeType] || '.jpg';
+}
 
 // ---------- Auth Middleware ----------
 
@@ -109,10 +202,9 @@ function requireRole(role) {
   };
 }
 
-// ---------- Broadcast helpers ----------
+// ---------- Broadcast Helpers ----------
 
 function broadcastSnapshots({ doctorId = null, notifyDoctorRequest = null } = {}) {
-  // Update affected doctor room(s)
   const doctors = listDoctors();
   const targetDocIds = doctorId ? [doctorId] : doctors.map((d) => d.id);
   for (const dId of targetDocIds) {
@@ -120,7 +212,6 @@ function broadcastSnapshots({ doctorId = null, notifyDoctorRequest = null } = {}
     if (snap) io.to(`doctor:${dId}`).emit('doctor:state', snap);
   }
 
-  // Update every connected patient room
   const seenPatients = new Set();
   for (const s of io.sockets.sockets.values()) {
     if (s.data?.patientId && !seenPatients.has(s.data.patientId)) {
@@ -132,7 +223,6 @@ function broadcastSnapshots({ doctorId = null, notifyDoctorRequest = null } = {}
     }
   }
 
-  // Broadcast public directory status update
   io.emit('doctors:updated', { doctors });
 
   if (notifyDoctorRequest && notifyDoctorRequest.doctorId) {
@@ -143,10 +233,16 @@ function broadcastSnapshots({ doctorId = null, notifyDoctorRequest = null } = {}
   }
 }
 
-// ---------- Public Health & Auth Endpoints ----------
+// ---------- Health & Public Endpoints ----------
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, time: new Date().toISOString() });
+  res.json({
+    ok: true,
+    db: getDbMode(),
+    env: process.env.NODE_ENV || 'development',
+    uptime: Math.round(process.uptime()),
+    time: new Date().toISOString(),
+  });
 });
 
 app.get('/api/doctors', (req, res) => {
@@ -154,7 +250,7 @@ app.get('/api/doctors', (req, res) => {
   res.json({ ok: true, doctors: listDoctors(village) });
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', authLimiter, (req, res) => {
   try {
     const { role, username, password } = req.body || {};
     const result = loginUser({ role, username, password });
@@ -164,7 +260,7 @@ app.post('/api/auth/login', (req, res) => {
   }
 });
 
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', authLimiter, (req, res) => {
   try {
     const result = registerUser(req.body || {});
     broadcastSnapshots();
@@ -184,7 +280,7 @@ app.post('/api/auth/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-// ---------- Doctor REST API (Auth + Doctor Role Required) ----------
+// ---------- Doctor REST API ----------
 
 app.get('/api/doctor/state', requireAuth, requireRole('doctor'), (req, res) => {
   res.json(getDoctorSnapshot(req.user.id));
@@ -265,15 +361,17 @@ app.post(
     try {
       let imageUrl = '';
       if (req.file) {
-        imageUrl = `/uploads/${req.file.filename}`;
+        const ext = extFromMimeOrName(req.file.mimetype, req.file.originalname);
+        const filename = `rx-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`;
+        imageUrl = await savePrescriptionImage(filename, req.file.mimetype, req.file.buffer);
       } else if (req.body?.imageDataUrl && req.body.imageDataUrl.startsWith('data:image/')) {
-        const matches = req.body.imageDataUrl.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+        const matches = req.body.imageDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
         if (!matches) throw new Error('Invalid image data URL.');
-        const ext = matches[1] === 'jpeg' ? 'jpg' : matches[1].toLowerCase();
-        const filename = `rx-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+        const mimeType = matches[1];
+        const ext = extFromMimeOrName(mimeType, '');
+        const filename = `rx-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`;
         const buffer = Buffer.from(matches[2], 'base64');
-        fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
-        imageUrl = `/uploads/${filename}`;
+        imageUrl = await savePrescriptionImage(filename, mimeType, buffer);
       } else {
         throw new Error('Please attach or capture a photo of the handwritten prescription.');
       }
@@ -299,7 +397,7 @@ app.post(
   }
 );
 
-// ---------- Patient REST API (Auth + Patient Role Required) ----------
+// ---------- Patient REST API ----------
 
 app.get('/api/patient/state', requireAuth, requireRole('patient'), (req, res) => {
   res.json(getPatientSnapshot(req.user.id));
@@ -332,7 +430,7 @@ app.get('/api/consultations/:id/messages', requireAuth, (req, res) => {
   res.json({ ok: true, messages: getMessages(req.params.id) });
 });
 
-// ---------- Pharmacy / Medical Shop Verification Endpoints ----------
+// ---------- Pharmacy / Medical Shop Verification ----------
 
 app.get('/api/prescriptions', (_req, res) => {
   res.json({ ok: true, prescriptions: listPrescriptions() });
@@ -350,7 +448,9 @@ app.get('/api/prescriptions/:code/qr', async (req, res) => {
   try {
     const rx = getPrescriptionByCode(req.params.code);
     if (!rx) return res.status(404).json({ ok: false, error: 'Prescription not found.' });
-    const origin = req.query.origin || `${req.protocol}://${req.get('host')}`;
+    const origin =
+      (req.query.origin ? String(req.query.origin).replace(/\/+$/, '') : '') ||
+      `${req.protocol}://${req.get('host')}`;
     const targetUrl = `${origin}/pharmacy/${rx.code}`;
     const dataUrl = await QRCode.toDataURL(targetUrl, {
       width: 300,
@@ -378,7 +478,7 @@ app.post('/api/prescriptions/:code/dispense', (req, res) => {
   }
 });
 
-// ---------- Socket.IO Real-Time Layer (Authenticated via Session Token) ----------
+// ---------- Socket.IO Real-Time Layer ----------
 
 io.on('connection', (socket) => {
   const token = socket.handshake.auth?.token || null;
@@ -399,14 +499,12 @@ io.on('connection', (socket) => {
     }
   }
 
-  // Allow authenticating after connect if token changes
   socket.on('auth:identify', ({ token: nextToken }) => {
     const u = getUserByToken(nextToken);
     if (!u) {
       socket.emit('auth:error', { error: 'Invalid session.' });
       return;
     }
-    // Leave old role rooms
     if (socket.data.doctorId) socket.leave(`doctor:${socket.data.doctorId}`);
     if (socket.data.patientId) socket.leave(`patient:${socket.data.patientId}`);
     socket.data.userId = u.id;
@@ -427,8 +525,7 @@ io.on('connection', (socket) => {
 
   socket.on('chat:join', ({ requestId }) => {
     if (!requestId || !socket.data.userId) return;
-    const u = { id: socket.data.userId, role: socket.data.role };
-    if (!canUserAccessRequest(u, requestId)) return;
+    if (!canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) return;
     socket.join(`chat:${requestId}`);
     socket.emit('chat:history', getMessages(requestId));
   });
@@ -436,8 +533,7 @@ io.on('connection', (socket) => {
   socket.on('chat:send', ({ requestId, text }) => {
     try {
       if (!requestId || !text?.trim() || !socket.data.userId) return;
-      const u = { id: socket.data.userId, role: socket.data.role };
-      if (!canUserAccessRequest(u, requestId)) {
+      if (!canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) {
         socket.emit('chat:error', { error: 'Access denied.' });
         return;
       }
@@ -455,20 +551,17 @@ io.on('connection', (socket) => {
 
   socket.on('chat:typing', ({ requestId, isTyping }) => {
     if (!requestId || !socket.data.userId) return;
-    const u = { id: socket.data.userId, role: socket.data.role };
-    if (!canUserAccessRequest(u, requestId)) return;
+    if (!canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) return;
     socket.to(`chat:${requestId}`).emit('chat:typing', {
       senderRole: socket.data.role,
       isTyping: Boolean(isTyping),
     });
   });
 
-  // Video call signaling — STRICTLY ONLY authenticated doctor assigned to request may initiate
+  // Video call signaling — STRICTLY ONLY authenticated doctor may initiate
   socket.on('call:start', ({ requestId, mode }) => {
     if (socket.data.role !== 'doctor') {
-      socket.emit('call:error', {
-        error: 'Only doctors can initiate a video call.',
-      });
+      socket.emit('call:error', { error: 'Only doctors can initiate a video call.' });
       return;
     }
     const req = getState().requests.find(
@@ -523,7 +616,7 @@ io.on('connection', (socket) => {
   });
 });
 
-// Serve built frontend in production
+// Serve built frontend if running single-server production locally
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(DIST_DIR)) {
   app.use(express.static(DIST_DIR));
@@ -539,6 +632,29 @@ if (fs.existsSync(DIST_DIR)) {
   });
 }
 
-server.listen(PORT, () => {
-  console.log(`MediPlus server running on http://localhost:${PORT}`);
+// ---------- Startup & Graceful Shutdown ----------
+
+async function start() {
+  const dbMode = await initStore();
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`MediPlus server listening on port ${PORT} (db=${dbMode}, env=${process.env.NODE_ENV || 'development'})`);
+  });
+}
+
+async function shutdown(signal) {
+  console.log(`\n[Server] Received ${signal}, shutting down gracefully...`);
+  io.close();
+  server.close(async () => {
+    await closeDatabase();
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 8000).unref();
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
+start().catch((err) => {
+  console.error('[Server] Fatal startup error:', err);
+  process.exit(1);
 });

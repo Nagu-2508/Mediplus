@@ -12,7 +12,7 @@ import {
   Check,
   Store,
 } from 'lucide-react';
-import { api, formatDateTime } from '../lib/api.js';
+import { api, formatDateTime, resolveAssetUrl } from '../lib/api.js';
 
 export default function PrescriptionCard({ prescription, compact = false, showPharmacyLink = true }) {
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -91,7 +91,7 @@ export default function PrescriptionCard({ prescription, compact = false, showPh
           className="group relative block w-full overflow-hidden bg-slate-100 text-left"
         >
           <img
-            src={prescription.imageUrl}
+            src={resolveAssetUrl(prescription.imageUrl)}
             alt={`Prescription ${prescription.code}`}
             className={`w-full object-cover transition duration-300 group-hover:scale-[1.02] ${
               compact ? 'max-h-40' : 'max-h-64'
@@ -125,7 +125,7 @@ export default function PrescriptionCard({ prescription, compact = false, showPh
               Shop QR
             </button>
             <a
-              href={prescription.imageUrl}
+              href={resolveAssetUrl(prescription.imageUrl)}
               download={`MediPlus-${prescription.code}.jpg`}
               className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
             >
@@ -163,7 +163,7 @@ export default function PrescriptionCard({ prescription, compact = false, showPh
             onClick={(e) => e.stopPropagation()}
           >
             <img
-              src={prescription.imageUrl}
+              src={resolveAssetUrl(prescription.imageUrl)}
               alt={prescription.code}
               className="max-h-[82vh] w-auto rounded-xl object-contain"
             />
