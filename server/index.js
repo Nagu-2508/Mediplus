@@ -559,6 +559,8 @@ io.on('connection', (socket) => {
   });
 
   // Video call signaling — STRICTLY ONLY authenticated doctor may initiate
+  // Route signaling to the peer's personal room (doctor:<id> / patient:<id>) so
+  // offers, answers, and ICE candidates NEVER get lost if a socket re-joins.
   socket.on('call:start', ({ requestId, mode }) => {
     if (socket.data.role !== 'doctor') {
       socket.emit('call:error', { error: 'Only doctors can initiate a video call.' });
@@ -571,6 +573,7 @@ io.on('connection', (socket) => {
       socket.emit('call:error', { error: 'No active consultation for this call.' });
       return;
     }
+    socket.join(`chat:${requestId}`);
     io.to(`patient:${req.patientId}`).emit('call:incoming', {
       requestId,
       doctorName: socket.data.name || 'Doctor',
@@ -582,28 +585,56 @@ io.on('connection', (socket) => {
   socket.on('call:accept', ({ requestId }) => {
     const req = getState().requests.find((r) => r.id === requestId);
     if (!req || !canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) return;
-    io.to(`chat:${requestId}`).to(`doctor:${req.doctorId}`).emit('call:accepted', { requestId });
+    socket.join(`chat:${requestId}`);
+    io.to(`doctor:${req.doctorId}`).emit('call:accepted', { requestId });
   });
 
   socket.on('call:reject', ({ requestId }) => {
     const req = getState().requests.find((r) => r.id === requestId);
     if (!req || !canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) return;
-    io.to(`chat:${requestId}`).to(`doctor:${req.doctorId}`).emit('call:rejected', { requestId });
+    io.to(`doctor:${req.doctorId}`).emit('call:rejected', { requestId });
+  });
+
+  // Handshake: each peer notifies the other once its RTCPeerConnection & media are ready
+  socket.on('call:ready', ({ requestId }) => {
+    const req = getState().requests.find((r) => r.id === requestId);
+    if (!req || !canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) return;
+    socket.join(`chat:${requestId}`);
+    const targetRoom =
+      socket.data.role === 'doctor'
+        ? `patient:${req.patientId}`
+        : `doctor:${req.doctorId}`;
+    io.to(targetRoom).emit('call:ready', { requestId, fromRole: socket.data.role });
   });
 
   socket.on('call:offer', ({ requestId, offer }) => {
-    if (!canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) return;
-    socket.to(`chat:${requestId}`).emit('call:offer', { requestId, offer });
+    const req = getState().requests.find((r) => r.id === requestId);
+    if (!req || !canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) return;
+    const targetRoom =
+      socket.data.role === 'doctor'
+        ? `patient:${req.patientId}`
+        : `doctor:${req.doctorId}`;
+    io.to(targetRoom).emit('call:offer', { requestId, offer });
   });
 
   socket.on('call:answer', ({ requestId, answer }) => {
-    if (!canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) return;
-    socket.to(`chat:${requestId}`).emit('call:answer', { requestId, answer });
+    const req = getState().requests.find((r) => r.id === requestId);
+    if (!req || !canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) return;
+    const targetRoom =
+      socket.data.role === 'doctor'
+        ? `patient:${req.patientId}`
+        : `doctor:${req.doctorId}`;
+    io.to(targetRoom).emit('call:answer', { requestId, answer });
   });
 
   socket.on('call:ice', ({ requestId, candidate }) => {
-    if (!canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) return;
-    socket.to(`chat:${requestId}`).emit('call:ice', { requestId, candidate });
+    const req = getState().requests.find((r) => r.id === requestId);
+    if (!req || !canUserAccessRequest({ id: socket.data.userId, role: socket.data.role }, requestId)) return;
+    const targetRoom =
+      socket.data.role === 'doctor'
+        ? `patient:${req.patientId}`
+        : `doctor:${req.doctorId}`;
+    io.to(targetRoom).emit('call:ice', { requestId, candidate });
   });
 
   socket.on('call:end', ({ requestId, reason }) => {
