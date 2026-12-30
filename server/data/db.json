@@ -1,0 +1,296 @@
+{
+  "seq": 3,
+  "rxSeq": 1002,
+  "users": [
+    {
+      "id": "doc-1",
+      "role": "doctor",
+      "username": "dr.ananya",
+      "passwordHash": "a112d90aed902a6d0ed07573fb5343aa:8e463d09bcbff9ab151fd1b8839f06b51e739776f1c232f01de62e49408fba790ba7757e37092da2d09f02f438563f3a691062063101e5519617132bf5d0eebe",
+      "name": "Dr. Ananya Rao",
+      "qualification": "MBBS, MD (General Medicine)",
+      "specialty": "General Medicine",
+      "clinic": "MediPlus Rural PHC, Rampur",
+      "regNo": "MCI-TG-48291",
+      "status": "online",
+      "activeConsultationId": null,
+      "notifiedRequestId": null,
+      "lastStatusChange": "2026-12-30T10:51:20.711Z",
+      "createdAt": "2026-12-29T07:39:28.736Z",
+      "village": "Rampur Village",
+      "bio": "General physician working at MediPlus Rural PHC, Rampur. Treats colds, fever, infections, and everyday family health."
+    },
+    {
+      "id": "doc-2",
+      "role": "doctor",
+      "username": "dr.vikram",
+      "passwordHash": "b3cf102aca5410a2a53b2f75f2d355f6:db00e3bb3fdb6e84d13045ff22d6f28800bbe5861f3495f6ec7e834adc8c11b32ba0eca775af60ca1b676ab93005e578f414e18ebdeef4f537a07ec9b47e7abb",
+      "name": "Dr. Vikram Nair",
+      "qualification": "MBBS, DCH (Family & Child Care)",
+      "specialty": "Family & Pediatrics",
+      "clinic": "MediPlus Rural CHC, Sitapur",
+      "regNo": "MCI-AP-51904",
+      "status": "offline",
+      "activeConsultationId": null,
+      "notifiedRequestId": null,
+      "lastStatusChange": "2026-12-29T07:39:28.736Z",
+      "createdAt": "2026-12-29T07:39:28.736Z",
+      "village": "Sitapur Village",
+      "bio": "Family & child care doctor working at MediPlus Rural CHC, Sitapur. Focuses on pediatrics, fever, and maternal guidance."
+    },
+    {
+      "id": "pat-1",
+      "role": "patient",
+      "username": "ramesh",
+      "passwordHash": "0c74c0356591703131a2b4b8b271e4ea:b802cefbb73f9cde59decbc6131dd06872b3981c21c7243c82dd2992282cfc639538787a799c12767e4edad035f1b1bf696eadc2faaf9506de8ffbbbbea3ded3",
+      "name": "Ramesh Kumar",
+      "age": "34",
+      "gender": "Male",
+      "phone": "9848011223",
+      "village": "Rampur Village",
+      "createdAt": "2026-12-29T07:39:28.736Z"
+    },
+    {
+      "id": "pat-2",
+      "role": "patient",
+      "username": "lakshmi",
+      "passwordHash": "759927521c7a930f6e2c33b4f6e636a3:52129d9baa6bf71ad71f12f219cdce6e2a4e2c736eaefabb40faa3a417b4be9ca7390dfeb1f60fb50bb99151f4ea5b160c25c11cc53f160305e9c5260a3de7b2",
+      "name": "Lakshmi Devi",
+      "age": "29",
+      "gender": "Female",
+      "phone": "9848044556",
+      "village": "Sitapur Village",
+      "createdAt": "2026-12-29T07:39:28.736Z"
+    },
+    {
+      "id": "pat-3",
+      "role": "patient",
+      "username": "suresh",
+      "passwordHash": "373ddacd5bab6ed041131a4c48d8ce33:74bd49c6709dd54b9e7a682feaeb984c4c14af54825db08d4076ca64d79c6a9798bd4d2b05058bd81dbcb412793b28a296eeb6b04de29c66a42013c4f0182db8",
+      "name": "Suresh Reddy",
+      "age": "42",
+      "gender": "Male",
+      "phone": "9848077889",
+      "village": "Kothapally",
+      "createdAt": "2026-12-29T07:39:28.736Z"
+    },
+    {
+      "id": "pat-4b5772f9",
+      "role": "patient",
+      "username": "nagu2508",
+      "passwordHash": "88ed3198fdc02dc4ad4bac96f8393b9c:dd44005172c45dc3047206f28d2f35f1173cafcab63ba43ee43a65863db3822da4de9661f0422891f00aa2caa4c2fed900a0c685c5bf18496b6e619d606f6649",
+      "name": "Nagu Kambhampati",
+      "age": "19",
+      "gender": "Male",
+      "phone": "8919953250",
+      "village": "Tagarapuvalasa",
+      "createdAt": "2026-12-29T07:42:44.130Z"
+    }
+  ],
+  "sessions": {
+    "0e9cacd8e56ebad3d858c7fbe95a14caae3c241166ecc2ac79ece8bb22a8bae2": {
+      "userId": "pat-4b5772f9",
+      "role": "patient",
+      "createdAt": "2026-12-29T07:42:44.202Z"
+    },
+    "62f41ad0a960d42ff44a575e105f7981c484189c3471ae1980bb1ea6f0c68a00": {
+      "userId": "doc-1",
+      "role": "doctor",
+      "createdAt": "2026-12-29T07:43:48.328Z"
+    },
+    "f5327b388eb7eb8cc14b45b26955338366a9612416c84d4d1ba31ddb64547628": {
+      "userId": "doc-1",
+      "role": "doctor",
+      "createdAt": "2026-12-29T07:45:12.091Z"
+    },
+    "9044a15d56734efe1e9f8b485b9ef13d5a76419951558ac3e9bf34a764a4e34b": {
+      "userId": "doc-1",
+      "role": "doctor",
+      "createdAt": "2026-12-30T04:21:46.933Z"
+    },
+    "ff16dcec703ae1c6a5c3d68279471f81d3089f342a11d5414c6ef261f51a3a6f": {
+      "userId": "pat-4b5772f9",
+      "role": "patient",
+      "createdAt": "2026-12-30T04:22:30.523Z"
+    },
+    "3976d8cdd249a5039c731d06b15a31e6cf0c27cc4ae39608327fff13c039e9d1": {
+      "userId": "pat-4b5772f9",
+      "role": "patient",
+      "createdAt": "2026-12-30T10:50:28.452Z"
+    },
+    "2f9266293598137744de19db30e1fb26e7082ae2b70b765d3bb6d34de909e425": {
+      "userId": "doc-1",
+      "role": "doctor",
+      "createdAt": "2026-12-30T10:50:51.616Z"
+    }
+  },
+  "requests": [
+    {
+      "id": "req-5b614b4f",
+      "seq": 1,
+      "patientId": "pat-4b5772f9",
+      "patientName": "Nagu Kambhampati",
+      "doctorId": "doc-1",
+      "doctorName": "Dr. Ananya Rao",
+      "age": "19",
+      "gender": "Male",
+      "phone": "8919953250",
+      "village": "Tagarapuvalasa",
+      "symptomCategory": "Cold & Cough",
+      "description": "cold",
+      "urgency": "normal",
+      "status": "completed",
+      "createdAt": "2026-12-29T07:44:45.764Z",
+      "queuedReason": "dispatching",
+      "notifiedAt": "2026-12-29T07:44:45.767Z",
+      "acceptedAt": "2026-12-29T07:45:14.440Z",
+      "endedAt": "2026-12-30T04:26:48.940Z",
+      "prescriptionId": null,
+      "chatActive": false
+    },
+    {
+      "id": "req-b602b50d",
+      "seq": 2,
+      "patientId": "pat-4b5772f9",
+      "patientName": "Nagu Kambhampati",
+      "doctorId": "doc-1",
+      "doctorName": "Dr. Ananya Rao",
+      "age": "19",
+      "gender": "Male",
+      "phone": "8919953250",
+      "village": "Tagarapuvalasa",
+      "symptomCategory": "Headache",
+      "description": "headache",
+      "urgency": "normal",
+      "status": "completed",
+      "createdAt": "2026-12-30T10:51:03.857Z",
+      "queuedReason": "doctor_offline",
+      "notifiedAt": "2026-12-30T10:51:15.544Z",
+      "acceptedAt": "2026-12-30T10:51:21.571Z",
+      "endedAt": "2026-12-30T10:52:18.426Z",
+      "prescriptionId": "rx-c6e7a1f2",
+      "chatActive": false
+    }
+  ],
+  "messages": {
+    "req-5b614b4f": [
+      {
+        "id": "msg-82827c4c",
+        "requestId": "req-5b614b4f",
+        "senderRole": "system",
+        "senderName": "MediPlus",
+        "type": "system",
+        "text": "Dr. Ananya Rao accepted the request. Live chat is now open.",
+        "createdAt": "2026-12-29T07:45:14.440Z"
+      },
+      {
+        "id": "msg-348d47f0",
+        "requestId": "req-5b614b4f",
+        "senderRole": "doctor",
+        "senderName": "Dr. Ananya Rao",
+        "type": "text",
+        "text": "Hello",
+        "prescription": null,
+        "createdAt": "2026-12-29T07:45:21.723Z"
+      },
+      {
+        "id": "msg-d3e0a996",
+        "requestId": "req-5b614b4f",
+        "senderRole": "system",
+        "senderName": "MediPlus",
+        "type": "system",
+        "text": "Consultation ended by doctor. Thank you for using MediPlus.",
+        "createdAt": "2026-12-30T04:26:48.940Z"
+      }
+    ],
+    "req-b602b50d": [
+      {
+        "id": "msg-d1713438",
+        "requestId": "req-b602b50d",
+        "senderRole": "system",
+        "senderName": "MediPlus",
+        "type": "system",
+        "text": "Dr. Ananya Rao accepted the request. Live chat is now open.",
+        "createdAt": "2026-12-30T10:51:21.571Z"
+      },
+      {
+        "id": "msg-7528991d",
+        "requestId": "req-b602b50d",
+        "senderRole": "doctor",
+        "senderName": "Dr. Ananya Rao",
+        "type": "text",
+        "text": "Hello mate.",
+        "prescription": null,
+        "createdAt": "2026-12-30T10:51:26.706Z"
+      },
+      {
+        "id": "msg-0c3facc0",
+        "requestId": "req-b602b50d",
+        "senderRole": "doctor",
+        "senderName": "Dr. Ananya Rao",
+        "type": "prescription",
+        "text": "Doctor has sent your handwritten paper prescription photo.",
+        "prescription": {
+          "id": "rx-c6e7a1f2",
+          "code": "MP-1001-42B9",
+          "requestId": "req-b602b50d",
+          "patientId": "pat-4b5772f9",
+          "patientName": "Nagu Kambhampati",
+          "patientAge": "19",
+          "patientGender": "Male",
+          "patientVillage": "Tagarapuvalasa",
+          "patientPhone": "8919953250",
+          "symptomCategory": "Headache",
+          "doctorId": "doc-1",
+          "doctorName": "Dr. Ananya Rao",
+          "doctorQualification": "MBBS, MD (General Medicine)",
+          "doctorRegNo": "MCI-TG-48291",
+          "clinic": "MediPlus Rural PHC, Rampur",
+          "imageUrl": "/uploads/rx-1798627928383-72b3eac7.jpg",
+          "notes": "",
+          "pharmacyHint": "",
+          "issuedAt": "2026-12-30T10:52:08.391Z",
+          "dispensed": true,
+          "dispensedAt": "2026-12-30T10:52:25.928Z",
+          "dispensedBy": "Sri Sai Medical Hall"
+        },
+        "createdAt": "2026-12-30T10:52:08.392Z"
+      },
+      {
+        "id": "msg-e04fa8f1",
+        "requestId": "req-b602b50d",
+        "senderRole": "system",
+        "senderName": "MediPlus",
+        "type": "system",
+        "text": "Consultation ended by doctor. You can show your prescription photo & QR code at any local medical shop.",
+        "createdAt": "2026-12-30T10:52:18.426Z"
+      }
+    ]
+  },
+  "prescriptions": [
+    {
+      "id": "rx-c6e7a1f2",
+      "code": "MP-1001-42B9",
+      "requestId": "req-b602b50d",
+      "patientId": "pat-4b5772f9",
+      "patientName": "Nagu Kambhampati",
+      "patientAge": "19",
+      "patientGender": "Male",
+      "patientVillage": "Tagarapuvalasa",
+      "patientPhone": "8919953250",
+      "symptomCategory": "Headache",
+      "doctorId": "doc-1",
+      "doctorName": "Dr. Ananya Rao",
+      "doctorQualification": "MBBS, MD (General Medicine)",
+      "doctorRegNo": "MCI-TG-48291",
+      "clinic": "MediPlus Rural PHC, Rampur",
+      "imageUrl": "/uploads/rx-1798627928383-72b3eac7.jpg",
+      "notes": "",
+      "pharmacyHint": "",
+      "issuedAt": "2026-12-30T10:52:08.391Z",
+      "dispensed": true,
+      "dispensedAt": "2026-12-30T10:52:25.928Z",
+      "dispensedBy": "Sri Sai Medical Hall"
+    }
+  ]
+}
